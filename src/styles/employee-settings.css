@@ -1,0 +1,38 @@
+.employee-settings-list {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.employee-setting-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.employee-setting-row label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.employee-setting-row input {
+  width: 100%;
+}
+
+.employee-setting-row .employee-remove {
+  margin: 0;
+}
+
+.employee-remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

@@ -1,0 +1,10 @@
+{
+  "name": "aquarium-auto-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "deploy": "npx --yes vercel@latest --prod --name aquarium-auto-scheduler"
+  }
+}

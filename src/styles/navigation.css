@@ -1,0 +1,45 @@
+.app-navigation {
+  position: sticky;
+  top: 12px;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow);
+}
+
+.app-navigation a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: 0.15s ease;
+}
+
+.app-navigation a:hover {
+  background: var(--soft);
+  color: var(--navy);
+}
+
+.app-navigation a[aria-current="page"] {
+  background: var(--navy);
+  color: white;
+}
+
+.app-navigation-label {
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.app-navigation-description {
+  font-size: 11px;
+  opacity: 0.8;
+}

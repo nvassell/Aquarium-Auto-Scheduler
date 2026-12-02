@@ -1,0 +1,170 @@
+:root {
+  --navy: #17324d;
+  --teal: #167c80;
+  --teal-dark: #11666a;
+  --ink: #243447;
+  --muted: #667789;
+  --line: #dce5eb;
+  --surface: #ffffff;
+  --canvas: #eef3f6;
+  --soft: #f6f9fb;
+  --shadow: 0 8px 24px rgba(25, 53, 75, 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 28px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+aquarium-app,
+app-navigation,
+employee-import,
+employee-settings,
+presentations-panel,
+schedule-controls,
+schedule-table,
+readable-schedule,
+coverage-status {
+  display: block;
+}
+
+.app-page[hidden] {
+  display: none;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--navy);
+}
+
+h1 {
+  margin: 0 0 6px;
+  padding: 4px 2px 18px;
+  font-size: 30px;
+  letter-spacing: -0.6px;
+}
+
+h2,
+h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.panel {
+  margin: 14px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.panel p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  margin: 5px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--navy);
+  cursor: pointer;
+  font-weight: 650;
+  transition: 0.15s ease;
+}
+
+button:hover {
+  box-shadow: 0 4px 12px rgba(23, 50, 77, 0.12);
+  transform: translateY(-1px);
+}
+
+button.primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: white;
+}
+
+button.primary:hover {
+  background: var(--teal-dark);
+}
+
+button.danger {
+  border-color: #f2c7c1;
+  background: #fff4f2;
+  color: #a33b32;
+}
+
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  padding: 8px 9px;
+  border: 1px solid #cbd7df;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--teal);
+  outline: 3px solid rgba(22, 124, 128, 0.15);
+}
+
+#excelPaste {
+  width: 100%;
+  min-height: 100px;
+  border-radius: 9px;
+  font-family: monospace;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.small-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status-good {
+  color: #167a35;
+}
+
+.status-bad {
+  color: #c62828;
+}
+
+.status-warning {
+  color: #9a6500;
+}
+
+#coverageStatus {
+  margin: 10px 0 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  line-height: 1.5;
+  white-space: pre-line;
+}

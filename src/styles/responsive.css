@@ -1,0 +1,53 @@
+@media (max-width: 700px) {
+  body {
+    padding: 14px;
+  }
+
+  .panel {
+    padding: 15px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+
+  .app-navigation {
+    top: 6px;
+  }
+
+  .app-navigation a {
+    align-items: center;
+    padding: 9px 7px;
+    text-align: center;
+  }
+
+  .app-navigation-description {
+    display: none;
+  }
+
+  .employee-setting-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .employee-setting-row label:first-child,
+  .employee-setting-row .employee-remove {
+    grid-column: 1 / -1;
+  }
+
+  #readablePanel {
+    padding: 12px;
+  }
+
+  #readableSchedule {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .employee-card-header {
+    padding: 9px 11px;
+  }
+
+  .employee-card-entries {
+    padding: 6px;
+  }
+}
