@@ -1,6 +1,7 @@
 const pages = [
   { route: "setup", label: "Setup", description: "Employees and shifts" },
   { route: "presentations", label: "Presentations", description: "Programs and presenters" },
+  { route: "settings", label: "Settings", description: "Stations and presets" },
   { route: "schedule", label: "Schedule", description: "Coverage and assignments" },
 ];
 

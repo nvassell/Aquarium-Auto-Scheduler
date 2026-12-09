@@ -1,4 +1,4 @@
-const routes = new Set(["setup", "presentations", "schedule"]);
+const routes = new Set(["setup", "presentations", "schedule", "settings"]);
 
 function currentRoute() {
   const route = window.location.hash.replace(/^#\/?/, "") || "schedule";

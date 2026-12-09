@@ -6,6 +6,7 @@ import "./schedule-table.js";
 import "./readable-schedule.js";
 import "./coverage-status.js";
 import "./app-navigation.js";
+import "./settings-panel.js";
 
 class AquariumApp extends HTMLElement {
   connectedCallback() {
@@ -21,11 +22,14 @@ class AquariumApp extends HTMLElement {
           <section class="app-page" data-page="presentations" aria-label="Presentations">
             <presentations-panel></presentations-panel>
           </section>
+          <section class="app-page" data-page="settings" aria-label="Settings">
+            <settings-panel></settings-panel>
+          </section>
           <section class="app-page" data-page="schedule" aria-label="Schedule">
             <schedule-controls></schedule-controls>
+            <coverage-status></coverage-status>
             <schedule-table></schedule-table>
             <readable-schedule></readable-schedule>
-            <coverage-status></coverage-status>
           </section>
         </div>
       </main>

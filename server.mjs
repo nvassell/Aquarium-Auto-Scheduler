@@ -1,6 +1,6 @@
 import { createReadStream, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, relative, isAbsolute } from "node:path";
 
 const host = "127.0.0.1";
 const requestedPort = Number(process.env.PORT ?? 3000);
@@ -23,7 +23,8 @@ const server = createServer((request, response) => {
   const requestedPath = normalize(pathname).replace(/^(\.\.[/\\])+/, "");
   const filePath = join(root, requestedPath === "/" ? "index.html" : requestedPath);
 
-  if (!filePath.startsWith(`${root}/`)) {
+  const relativePath = relative(root, filePath);
+  if (relativePath.startsWith("..") || isAbsolute(relativePath)) {
     response.writeHead(403).end("Forbidden");
     return;
   }

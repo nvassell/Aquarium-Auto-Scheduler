@@ -1,4 +1,4 @@
-const assignments = [
+let assignments = [
     "Unassigned",
     "Ocean's Front",
     "Ocean's Back",
@@ -6,10 +6,10 @@ const assignments = [
     "Japanese Garden",
     "FEA",
     "Penguin",
-    "Shark",
     "Lunch",
     "Learning Station",
     "Windows",
+    "Group Practice",
     "1 on 1",
     "Break",
     "Training",
@@ -18,7 +18,7 @@ const assignments = [
     "Study Time"
 ];
 
-const requiredStations = [
+let requiredStations = [
     "Ocean's Front",
     "Ocean's Back",
     "ASCO",
@@ -26,25 +26,30 @@ const requiredStations = [
 ];
 
 const colors = {
-    "Unassigned": "#f1f4f6",
-    "Ocean's Front": "#cfe8f5",
-    "Ocean's Back": "#d5eee3",
-    "ASCO": "#f8edc6",
-    "Japanese Garden": "#e5dcf5",
-    "FEA": "#f7dfc9",
-    "Penguin": "#f5dce5",
-    "Shark": "#d8e8f5",
-    "Lunch": "#e8ebee",
-    "Learning Station": "#dcefe8",
-    "Windows": "#d9e9ed",
-    "1 on 1": "#f4e1d2",
-    "1 on 1 + Interp": "#f4e1d2",
-    "Training": "#dce9f6",
-    "Break": "#eadff0",
-    "Other Task": "#e8e9ed",
-    "Presentation": "#e8dcf8",
-    "Study Time": "#d7e4fa"
+    "Unassigned": "#F0F1F3",
+    "Ocean's Front": "#D7F0FF",
+    "Ocean's Back": "#173B67",
+    "ASCO": "#F4D8A8",
+    "Japanese Garden": "#D9F0D8",
+    "FEA": "#F7CDAF",
+    "Penguin": "#F6D0DF",
+    "Lunch": "#FBD8D8",
+    "Learning Station": "#E9DDFB",
+    "Windows": "#F4E5B5",
+    "Group Practice": "#D1DDF9",
+    "1 on 1": "#F5D7B9",
+    "1 on 1 + Interp": "#F5D7B9",
+    "Training": "#BFE7E4",
+    "Break": "#E4E7EB",
+    "Other Task": "#E3D6CB",
+    "Presentation": "#E7C6F3",
+    "Study Time": "#D5E3FA"
 };
+
+function assignmentTextColor(assignment) {
+    return assignment === "Ocean's Back" ? '#FFFFFF' : '#203044';
+}
+
 
 let employees = [];
 
@@ -299,6 +304,7 @@ function assignmentChanged(dropdown) {
     }
     colorDropdown(dropdown);
     updateAssignmentDetails(dropdown);
+    inheritContinuousAssignmentDetails(dropdown);
     renderReadableSchedule();
 }
 
@@ -348,7 +354,10 @@ function addAssignmentField(container, labelText, placeholder, fieldType) {
     wrapper.appendChild(label);
     wrapper.appendChild(field);
     container.appendChild(wrapper);
-    field.addEventListener("input", renderReadableSchedule);
+    field.addEventListener("input", () => {
+        propagateContinuousAssignmentDetails(container.closest('td').querySelector('.assignment'));
+        renderReadableSchedule();
+    });
 }
 
 
@@ -407,7 +416,7 @@ function checkCoverage() {
 
 
 
-const presentationTemplates = {
+let presentationTemplates = {
     Monday: [
         { name: "Nature Story Time", start: "10:15", end: "10:45" },
         { name: "Stingray Feed", start: "11:30", end: "12:00" },
@@ -477,6 +486,99 @@ const presentationTemplates = {
     ],
     Custom: []
 };
+
+let stationTaskLabels = {};
+
+// Settings are stored locally until shared storage is implemented in a later update.
+const SETTINGS_KEY = "aquarium-scheduler-settings-v2a";
+const defaultBumpStations = [...requiredStations];
+const defaultAssignments = [...assignments];
+const defaultLabels = {...stationTaskLabels};
+const defaultTemplates = structuredClone(presentationTemplates);
+const protectedAssignments = ["Unassigned", "Lunch", "Break", "Presentation", "Study Time"];
+// Durations are 15-minute slots; settings UI displays minutes.
+const defaultRules = {
+    bumpMin: 30, bumpMax: 60, coveragePriority: true,
+    flex: {
+        FEA: {min:30,max:60,capacity:3,auto:true,priority:0},
+        Penguin: {min:30,max:60,capacity:1,auto:true,priority:6},
+        'Learning Station': {min:60,max:90,capacity:6,auto:true,priority:42},
+        Windows: {min:15,max:15,capacity:null,auto:true,priority:65},
+        'Group Practice': {min:15,max:60,capacity:null,auto:false,priority:10}
+    }
+};
+let schedulingRules = structuredClone(defaultRules);
+function normalizeRules(raw, flexNames) {
+    const source = raw && typeof raw === 'object' ? raw : {};
+    const validMinutes = (v, fallback) => Number.isInteger(v) && v >= 15 && v <= 240 && v % 15 === 0 ? v : fallback;
+    const bumpMin = validMinutes(source.bumpMin, defaultRules.bumpMin);
+    const bumpMax = Math.max(bumpMin, validMinutes(source.bumpMax, defaultRules.bumpMax));
+    const flex = {};
+    for (const name of flexNames) {
+        const defaults = defaultRules.flex[name] || {min:15,max:60,capacity:null,auto:false,priority:10};
+        const item = source.flex?.[name] || {};
+        const min = validMinutes(item.min, defaults.min);
+        const max = Math.max(min, validMinutes(item.max, defaults.max));
+        const capacity = item.capacity === null ? null : Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 36 ? item.capacity : defaults.capacity;
+        flex[name] = {min,max,capacity,auto:typeof item.auto === 'boolean' ? item.auto : defaults.auto,
+            priority:Number.isInteger(item.priority) && item.priority>=0 && item.priority<=100 ? item.priority : defaults.priority};
+    }
+    return {bumpMin,bumpMax,coveragePriority:true,flex};
+}
+
+function safeSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); }
+    catch { return null; }
+}
+function applySettings(settings) {
+    if (!settings) return;
+    const bumps = Array.isArray(settings.bumpStations) ? settings.bumpStations : defaultBumpStations;
+    const flex = Array.isArray(settings.flexStations) ? settings.flexStations : defaultAssignments.filter(x => !defaultBumpStations.includes(x) && !protectedAssignments.includes(x));
+    requiredStations = [...bumps];
+    assignments = [...new Set([...protectedAssignments, ...bumps, ...flex])];
+    stationTaskLabels = {...settings.labels};
+    presentationTemplates = {...defaultTemplates, ...(settings.templates || {})};
+    schedulingRules = normalizeRules(settings.rules, flex);
+}
+applySettings(safeSettings());
+export function getSchedulerSettings() {
+    return {
+        bumpStations: [...requiredStations],
+        flexStations: assignments.filter(x => !requiredStations.includes(x) && !protectedAssignments.includes(x)),
+        labels: {...stationTaskLabels},
+        templates: structuredClone(presentationTemplates),
+        rules: structuredClone(schedulingRules)
+    };
+}
+export function saveSchedulerSettings(settings, { rebuildSchedule = true } = {}) {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    applySettings(settings);
+    if (rebuildSchedule) buildSchedule();
+    checkCoverage();
+    document.dispatchEvent(new Event("scheduler-settings-changed"));
+}
+export function resetSchedulerSettings() {
+    localStorage.removeItem(SETTINGS_KEY);
+    requiredStations = [...defaultBumpStations];
+    assignments = [...defaultAssignments];
+    stationTaskLabels = {...defaultLabels};
+    presentationTemplates = structuredClone(defaultTemplates);
+    schedulingRules = normalizeRules(null, defaultAssignments.filter(x => !defaultBumpStations.includes(x) && !protectedAssignments.includes(x)));
+    buildSchedule();
+    checkCoverage();
+    document.dispatchEvent(new Event("scheduler-settings-changed"));
+}
+export function saveCurrentPresentationPreset(day) {
+    const entries = [...document.querySelectorAll("#presentations .presentation")].map(el => ({
+        name: el.querySelector(".presentation-name")?.value.trim() || "",
+        start: el.querySelector(".presentation-start")?.value || "",
+        end: el.querySelector(".presentation-end")?.value || ""
+    })).filter(x => x.name && x.start && x.end && x.end > x.start);
+    const settings = getSchedulerSettings();
+    settings.templates[day] = entries;
+    saveSchedulerSettings(settings, {rebuildSchedule: false});
+    return entries.length;
+}
 
 function loadPresentationTemplate() {
     const day = document.getElementById("presentationDay").value;
@@ -627,6 +729,61 @@ function refreshPresentationDisplay() {
 }
 
 
+// A contiguous assignment is a run of matching activities for the same educator.
+// Details belong to that run, not to every individual 15-minute cell.
+function continuousAssignmentCells(select) {
+    if (!select || !['Learning Station', 'Windows', 'Other Task'].includes(select.value)) return [];
+    const employee = select.dataset.employee;
+    const row = Number(select.dataset.row);
+    const activity = select.value;
+    const result = [select];
+    for (const direction of [-1, 1]) {
+        for (let i = row + direction; i >= 0 && i < timeBlocks.length; i += direction) {
+            const neighbor = document.querySelector(`.assignment[data-employee="${employee}"][data-row="${i}"]`);
+            if (!neighbor || neighbor.disabled || neighbor.value !== activity) break;
+            if (direction < 0) result.unshift(neighbor);
+            else result.push(neighbor);
+        }
+    }
+    return result;
+}
+
+function detailFieldValues(select) {
+    const values = {};
+    select.parentElement.querySelectorAll('.assignment-detail-fields [data-field]').forEach(field => {
+        if (!field.closest('.assignment-field').hidden) values[field.dataset.field] = field.value;
+    });
+    return values;
+}
+
+function applyDetailValues(select, values) {
+    updateAssignmentDetails(select);
+    for (const [key, value] of Object.entries(values)) {
+        const field = select.parentElement.querySelector(`.assignment-detail-fields [data-field="${key}"]`);
+        if (field) field.value = value;
+    }
+}
+
+function propagateContinuousAssignmentDetails(select) {
+    if (!select) return;
+    const values = detailFieldValues(select);
+    continuousAssignmentCells(select).forEach(other => {
+        if (other !== select) applyDetailValues(other, values);
+    });
+}
+
+// When a new segment is added to an existing run, inherit its details.
+// Prefer the preceding segment; otherwise use the following one.
+function inheritContinuousAssignmentDetails(select) {
+    const run = continuousAssignmentCells(select);
+    if (run.length < 2) return;
+    const index = run.indexOf(select);
+    const source = run[index - 1] || run[index + 1];
+    const values = detailFieldValues(source);
+    run.forEach(other => applyDetailValues(other, values));
+}
+
+
 
 function getCellDetails(cell) {
     const assignment = cell.querySelector('.assignment')?.value;
@@ -638,6 +795,17 @@ function getCellDetails(cell) {
         return [value('task-name'), value('task-details')].filter(Boolean).join(' · ');
     }
     return '';
+}
+
+// Opening and closing are display labels on the first and last bump-station
+// assignments, not additional scheduled time. They follow manual edits too.
+
+function addOpeningClosingLabels(entries) {
+    const eligible = entries.map((entry, i) => stationTaskLabels[entry.assignment] ? i : -1).filter(i => i >= 0);
+    if (!eligible.length) return;
+    const first = eligible[0], last = eligible[eligible.length - 1];
+    entries[first].openingLabel = 'Open ' + stationTaskLabels[entries[first].assignment];
+    entries[last].closingLabel = 'Close ' + stationTaskLabels[entries[last].assignment];
 }
 
 function getEmployeeCardData() {
@@ -666,6 +834,7 @@ function getEmployeeCardData() {
             }
         });
         if (current) entries.push(current);
+        addOpeningClosingLabels(entries);
         return {name:employee.name, start:employee.start, end:employee.end, entries};
     });
 }
@@ -688,10 +857,10 @@ function renderReadableSchedule() {
       </div>
       <div class="employee-card-entries">${card.entries.length ? card.entries.map(entry => {
           const color = colors[entry.assignment] || '#eef2f5';
-          const detail = [entry.details, entry.presentationText ? '🎤 ' + entry.presentationText : ''].filter(Boolean).join(' · ');
+          const detail = [entry.openingLabel, entry.closingLabel, entry.details, entry.presentationText ? '🎤 ' + entry.presentationText : ''].filter(Boolean).join(' · ');
           return `<div class="employee-card-row">
             <span class="employee-card-time">${shortTime(entry.start)}–${shortTime(entry.end)}</span>
-            <div class="employee-card-task" style="background:${color}">
+            <div class="employee-card-task" style="background:${color};color:${assignmentTextColor(entry.assignment)}">
               <span class="employee-card-task-name">${escapeHTML(entry.assignment)}</span>
               ${detail ? `<span class="employee-card-detail">${escapeHTML(detail)}</span>` : ''}
             </div>
@@ -731,15 +900,16 @@ function exportReadableSchedule() {
         });
         return lines.length ? lines : [''];
     }
+    const timeColumn = 120;
     const fontName = 'bold 17px Arial';
     const fontDetail = '14px Arial';
     const prepared = cards.map(card => {
         const rows = card.entries.map(entry => {
-            const detail = [entry.details, entry.presentationText ? 'Presentation: ' + entry.presentationText : ''].filter(Boolean).join(' · ');
-            const labelLines = wrapped(entry.assignment, cardWidth - 160, fontName);
-            const detailLines = detail ? wrapped(detail, cardWidth - 160, fontDetail) : [];
+            const detail = [entry.openingLabel, entry.closingLabel, entry.details, entry.presentationText ? 'Presentation: ' + entry.presentationText : ''].filter(Boolean).join(' · ');
+            const labelLines = wrapped(entry.assignment, cardWidth - timeColumn - 38, fontName);
+            const detailLines = detail ? wrapped(detail, cardWidth - timeColumn - 38, fontDetail) : [];
             return {...entry, labelLines, detailLines,
-                rowHeight:Math.max(36, 10 + labelLines.length * 21 + detailLines.length * 18)};
+                rowHeight:Math.max(48, 10 + labelLines.length * 21 + detailLines.length * 18)};
         });
         const nameLines = wrapped(card.name, cardWidth - 34, 'bold 21px Arial');
         const headerHeight = 55 + nameLines.length * 25;
@@ -776,14 +946,16 @@ function exportReadableSchedule() {
             x + 15, y + card.headerHeight - 15);
         let yy = y + card.headerHeight + 6;
         card.rows.forEach(entry => {
-            ctx.fillStyle = '#526779'; ctx.font = 'bold 12px Arial';
-            ctx.fillText(shortTime(entry.start) + '–' + shortTime(entry.end), x + 12, yy + 21);
+            ctx.fillStyle = '#17324d'; ctx.font = 'bold 15px Arial';
+            ctx.fillText(shortTime(entry.start), x + 12, yy + 20);
+            ctx.fillStyle = '#526779'; ctx.font = 'bold 14px Arial';
+            ctx.fillText('to ' + shortTime(entry.end), x + 12, yy + 39);
             ctx.fillStyle = colors[entry.assignment] || '#eef2f5';
-            ctx.fillRect(x + 116, yy, cardWidth - 128, entry.rowHeight);
-            ctx.fillStyle = '#243447'; ctx.font = fontName;
-            entry.labelLines.forEach((line, j) => ctx.fillText(line, x + 125, yy + 22 + j * 21));
-            ctx.fillStyle = '#526779'; ctx.font = fontDetail;
-            entry.detailLines.forEach((line, j) => ctx.fillText(line, x + 125,
+            ctx.fillRect(x + timeColumn, yy, cardWidth - timeColumn - 12, entry.rowHeight);
+            ctx.fillStyle = assignmentTextColor(entry.assignment); ctx.font = fontName;
+            entry.labelLines.forEach((line, j) => ctx.fillText(line, x + timeColumn + 9, yy + 22 + j * 21));
+            ctx.fillStyle = entry.assignment === "Ocean's Back" ? '#E4F1FF' : '#455668'; ctx.font = fontDetail;
+            entry.detailLines.forEach((line, j) => ctx.fillText(line, x + timeColumn + 9,
                 yy + 22 + entry.labelLines.length * 21 + j * 18));
             yy += entry.rowHeight + 3;
         });
@@ -862,6 +1034,14 @@ function generateAutoCandidate(seed) {
     const available = (e,t) => t >= 0 && t < T && matrix[e][t] !== 'OFF';
     const free = (e,t) => available(e,t) && !locks[e][t] && matrix[e][t] === 'Unassigned' && !presentation[e][t];
     const isDemand = t => timeBlocks[t].start >= start && timeBlocks[t].end <= end;
+    // Staffing is counted at each interval, not across the whole day.
+    const activeStaffAt = t => employees.reduce((n, employee) => n + (employeeWorks(employee, timeBlocks[t]) ? 1 : 0), 0);
+    const transitionAnchor = value => isBump(value) || value === 'Lunch';
+    const windowsAllowed = (e,t) => {
+        const before = t > 0 && transitionAnchor(matrix[e][t-1]);
+        const after = t+1 < T && transitionAnchor(matrix[e][t+1]);
+        return activeStaffAt(t) > 20 ? (before || after) : (before && after);
+    };
     const coverageAt = (station,t) => matrix.some((slots,e) => available(e,t) && slots[t] === station);
     const beforeAfterAllowed = (e,t,len) => {
         const before = t > 0 && (isBump(matrix[e][t-1]) || presentation[e][t-1]);
@@ -883,14 +1063,20 @@ function generateAutoCandidate(seed) {
         const shiftStart = Math.max(480, employees[e].start);
         const shiftEnd = Math.min(timeBlocks[timeBlocks.length-1].end, employees[e].end);
         const span = shiftEnd - shiftStart;
-        const events = [
-            {type:'Break', len:1, ideal:shiftStart+span*.25},
-            {type:'Lunch', len:2, ideal:shiftStart+span*.50},
-            {type:'Break', len:1, ideal:shiftStart+span*.75}
-        ];
+        // Outreach shifts shorter than six hours have already received lunch and
+        // their first break offsite: schedule only one additional break.
+        const events = span < 360
+            ? [{type:'Break', len:1, ideal:shiftStart+span*.50}]
+            : [
+                {type:'Break', len:1, ideal:shiftStart+span*.25},
+                {type:'Lunch', len:2, ideal:shiftStart+span*.50},
+                {type:'Break', len:1, ideal:shiftStart+span*.75}
+            ];
+        const breakTarget = span < 360 ? 1 : 2;
+        const lunchTarget = span < 360 ? 0 : 1;
         for (const event of events) {
-            if(event.type==='Lunch' && lunchCount[e]>=1) continue;
-            if(event.type==='Break' && breakCount[e]>=2) continue;
+            if(event.type==='Lunch' && lunchCount[e]>=lunchTarget) continue;
+            if(event.type==='Break' && breakCount[e]>=breakTarget) continue;
             const options=[];
             for (let t=0;t<=T-event.len;t++) {
                 const b=timeBlocks[t];
@@ -925,7 +1111,7 @@ function generateAutoCandidate(seed) {
         for(let j=t-1;j>=0&&isBump(matrix[e][j]);j--) n++;
         return n;
     };
-    // Allocate coverage in 45-60 minute chunks when possible; smaller chunks only as needed.
+    // Allocate coverage in configurable rotations; shorter runs only when necessary.
     for (let t=0;t<T;t++) {
         if (!isDemand(t)) continue;
         for (const station of requiredStations) {
@@ -935,7 +1121,7 @@ function generateAutoCandidate(seed) {
                 if (!free(e,t) || consecutive(e,t)>0) continue;
                 const previous = t>0 ? matrix[e][t-1] : 'OFF';
                 if (isBump(previous)) continue;
-                for(const length of [4,3,2]) {
+                for(const length of Array.from({length:(schedulingRules.bumpMax-schedulingRules.bumpMin)/15+1},(_,i)=>schedulingRules.bumpMax/15-i)) {
                     if (t+length>T || !Array.from({length},(_,i)=>t+i).every(j=>isDemand(j)&&free(e,j))) continue;
                     const after=t+length<T ? matrix[e][t+length] : 'OFF';
                     if(isBump(after)) continue;
@@ -949,7 +1135,7 @@ function generateAutoCandidate(seed) {
                         if(j<T && (isBump(matrix[e][j])||presentation[e][j])) continue;
                     }
                     // Fairness by count; slightly prefer longer rotations.
-                    candidates.push({e,length,score:bumpCounts[e]*35 + (4-length)*3 + rand()*24});
+                    candidates.push({e,length,score:bumpCounts[e]*35 + (schedulingRules.bumpMax/15-length)*3 + rand()*24});
                     break;
                 }
             }
@@ -961,19 +1147,18 @@ function generateAutoCandidate(seed) {
         }
     }
     // Fill every available shift slot after protected work, breaks and bump coverage.
-    // Windows is the 15-minute flexible transition/fallback activity.
-    const activityRules = {
-        'FEA': {min:2,max:4,capacity:3},
-        'Shark': {min:2,max:4,capacity:1},
-        'Penguin': {min:2,max:4,capacity:1},
-        'Learning Station': {min:4,max:4,capacity:6},
-        'Windows': {min:1,max:1,capacity:Infinity}
-    };
+    // Windows is only a qualifying transition, never general fallback.
+    const activityRules = Object.fromEntries(Object.entries(schedulingRules.flex)
+        .filter(([name, rule]) => assignments.includes(name) && rule.auto)
+        .map(([name, rule]) => [name, {min:rule.min/15,max:rule.max/15,capacity:rule.capacity ?? Infinity,priority:rule.priority}]));
+    // Auto-disabled activities remain available for manual scheduling.
     const activityCounts = Object.fromEntries(Object.keys(activityRules).map(a=>[a,Array(N).fill(0)]));
     const activityOccupancy = (activity,t) => matrix.reduce((n,slots,e)=>n+(available(e,t)&&slots[t]===activity?1:0),0);
     const canPlaceActivity = (e,t,activity,length) => {
         const rule=activityRules[activity];
         if(!rule || length<rule.min || length>rule.max || t+length>T) return false;
+        // Windows is a single 15-minute transition, never a generic filler.
+        if(activity==='Windows' && (length!==1 || !windowsAllowed(e,t))) return false;
         for(let j=t;j<t+length;j++) {
             if(!free(e,j) || activityOccupancy(activity,j)>=rule.capacity) return false;
         }
@@ -992,13 +1177,13 @@ function generateAutoCandidate(seed) {
             while(gapEnd<T && free(e,gapEnd)) gapEnd++;
             const gapLength=gapEnd-t;
             const candidates=[];
-            for(const activity of ['FEA','Shark','Penguin','Learning Station','Windows']) {
+            for(const activity of Object.keys(activityRules)) {
                 const rule=activityRules[activity];
                 for(let length=Math.min(rule.max,gapLength);length>=rule.min;length--) {
                     if(!canPlaceActivity(e,t,activity,length)) continue;
                     // Prefer diverse activities and long, valid assignments; Windows remains a fallback.
-                    const score=(activity==='Windows'?65:0)+activityCounts[activity][e]*12-length*3+
-                        (activity==='Learning Station'?42:activity==='FEA'?0:activity==='Shark'?3:6) + rand()*18;
+                    const score=(activity==='Windows'?350:0)+activityCounts[activity][e]*18-length*6+
+                        rule.priority + rand()*18;
                     candidates.push({activity,length,score});
                 }
             }
@@ -1028,9 +1213,12 @@ function generateAutoCandidate(seed) {
             const value=matrix[e][t];
             if(isBump(value)) {
                 run++;
-                if(run>4 && !locks[e][t]) violations.push(`${employees[e].name}: bump station exceeds 60 minutes at ${formatBlock(timeBlocks[t])}`);
+                if(run>schedulingRules.bumpMax/15 && !locks[e][t]) violations.push(`${employees[e].name}: bump station exceeds ${schedulingRules.bumpMax} minutes at ${formatBlock(timeBlocks[t])}`);
                 if(t>0 && isBump(matrix[e][t-1]) && matrix[e][t-1]!==value && !locks[e][t]) violations.push(`${employees[e].name}: consecutive different bump stations at ${formatBlock(timeBlocks[t])}`);
             } else run=0;
+            if(value==='Windows' && !locks[e][t] && !windowsAllowed(e,t)) {
+                violations.push(`${employees[e].name}: Windows is not a valid transition at ${formatBlock(timeBlocks[t])}`);
+            }
             if(value==='Break') {
                 const block=timeBlocks[t];
                 const employeeShiftStart=Math.max(480,employees[e].start);
@@ -1066,13 +1254,16 @@ function generateAutoCandidate(seed) {
         }
     }
     const unassigned = matrix.reduce((n,slots)=>n+slots.filter(v=>v==='Unassigned').length,0);
+    const requiredBreaks = employees.reduce((n,employee)=>n+(employee.end-employee.start<360?1:2),0);
+    const requiredLunches = employees.filter(employee=>employee.end-employee.start>=360).length;
+    const windowsBlocks = matrix.reduce((n,slots)=>n+slots.filter(v=>v==='Windows').length,0);
     const summary = `${employees.length} employees · ${formatTime(start)}–${formatTime(end)} coverage\n`+
-      `Breaks scheduled: ${breakCount.reduce((a,b)=>a+b,0)} of ${2*N}; lunches scheduled: ${lunchCount.reduce((a,b)=>a+b,0)} of ${N}\n`+
+      `Breaks scheduled: ${breakCount.reduce((a,b)=>a+b,0)} of ${requiredBreaks}; lunches scheduled: ${lunchCount.reduce((a,b)=>a+b,0)} of ${requiredLunches}\n`+
       `Uncovered station blocks: ${uncovered.length} of ${requiredStations.length * (end-start)/15}\n`+
       `Generated bump rotations: ${bumpCounts.reduce((a,b)=>a+b,0)}\n`+
-      `Unassigned available blocks: ${unassigned}\n`+
+      `Unassigned available blocks: ${unassigned} · Windows blocks: ${windowsBlocks}\n`+
       `Detected rule conflicts: ${violations.length}`;
-    autoPreview={matrix,locks,presentation,summary,uncovered,warnings,violations,breakCount,lunchCount,bumpCounts,activityCounts};
+    autoPreview={matrix,locks,presentation,summary,uncovered,warnings,violations,breakCount,lunchCount,bumpCounts,activityCounts,unassigned,windowsBlocks};
     return autoPreview;
 }
 function previewAutoSchedule() {
@@ -1081,15 +1272,15 @@ function previewAutoSchedule() {
     for(let seed=0;seed<attempts;seed++) {
         const candidate=generateAutoCandidate(seed);
         if(!candidate) return;
-        const missingBreaks=candidate.breakCount.reduce((n,v)=>n+Math.max(0,2-v),0);
-        const missingLunches=candidate.lunchCount.reduce((n,v)=>n+Math.max(0,1-v),0);
+        const missingBreaks=candidate.breakCount.reduce((n,v,e)=>n+Math.max(0,(employees[e].end-employees[e].start<360?1:2)-v),0);
+        const missingLunches=candidate.lunchCount.reduce((n,v,e)=>n+Math.max(0,(employees[e].end-employees[e].start<360?0:1)-v),0);
         const counts=candidate.bumpCounts;
         const fairness=counts.reduce((n,v)=>n+v*v,0);
         const learning=(candidate.activityCounts['Learning Station']||[]).reduce((n,v)=>n+v,0);
         const windows=(candidate.activityCounts['Windows']||[]).reduce((n,v)=>n+v,0);
         const repeats=Object.values(candidate.activityCounts).reduce((n,arr)=>n+arr.reduce((m,v)=>m+v*v,0),0);
         const breakPreferenceExceptions=candidate.warnings.filter(w=>w.includes("outside preferred")).length;
-        const rank=[candidate.violations.length,candidate.uncovered.length,missingBreaks+missingLunches,breakPreferenceExceptions,fairness,learning*3+windows+repeats];
+        const rank=[candidate.violations.length,candidate.uncovered.length,missingBreaks+missingLunches,candidate.unassigned,windows,breakPreferenceExceptions,fairness,learning*3+repeats];
         if(!bestRank || rank.some((v,i)=>v!==bestRank[i] && rank.slice(0,i).every((x,j)=>x===bestRank[j]) && v<bestRank[i])) {
             best=candidate; bestRank=rank;
         }
@@ -1101,7 +1292,7 @@ function previewAutoSchedule() {
         (best.uncovered.length?'Uncovered stations (first 20):\n'+best.uncovered.slice(0,20).join('\n')+'\n\n':'')+
         (best.warnings.length?'Warnings (first 20):\n'+best.warnings.slice(0,20).join('\n')+'\n\n':'')+
         (best.violations.length?'Rule conflicts (first 20):\n'+best.violations.slice(0,20).join('\n')+'\n\n':'')+
-        'Station coverage takes priority over fairness and variety. Windows is a 15-minute transition option; Learning Station is deprioritized.';
+        'Station coverage takes priority over fairness and variety. Flex priorities and duration limits can be adjusted in Settings.';
     document.getElementById('applyAutoButton').disabled=false;
 }
 function applyAutoSchedule() {

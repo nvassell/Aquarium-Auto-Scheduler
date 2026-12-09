@@ -31,7 +31,8 @@ presentations-panel,
 schedule-controls,
 schedule-table,
 readable-schedule,
-coverage-status {
+coverage-status,
+settings-panel {
   display: block;
 }
 
